@@ -3,6 +3,8 @@
 
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The main phone records sound for the saved videos. Without it they are silent. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Network sockets (also local ones), for streaming the video between two devices. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Camera phones: the main phone opens a local hotspot, a camera phone joins it. -->

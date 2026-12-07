@@ -479,13 +479,17 @@ class FrameRingBuffer : FrameSink {
 object Mp4Writer {
     /**
      * Writes a pinned snapshot into [muxer] (copying samples, no re-encoding) and releases the muxer.
+     * With [audio], the sound recorded at the same time goes into the file too.
      * Returns the timestamps (relative to the clip start) and key-frame flags of all frames.
      */
-    fun write(snapshot: ReplaySnapshot, muxer: MediaMuxer, rotationDegrees: Int): ClipIndex {
+    fun write(snapshot: ReplaySnapshot, muxer: MediaMuxer, rotationDegrees: Int, audio: AudioClip? = null): ClipIndex {
         var started = false
         try {
             muxer.setOrientationHint(rotationDegrees)
             val track = muxer.addTrack(snapshot.format)
+            val sound = audio?.samplesFor(snapshot).orEmpty()
+            // A video without sound is better than none, should the file not take the sound.
+            val soundTrack = if (sound.isEmpty()) -1 else runCatching { muxer.addTrack(audio!!.format) }.getOrDefault(-1)
             muxer.start()
             started = true
             val info = MediaCodec.BufferInfo()
@@ -493,6 +497,18 @@ object Mp4Writer {
             val pts = LongArray(snapshot.frames.size)
             val keys = BooleanArray(snapshot.frames.size)
             var last = -1L
+            // Sound and picture are written in the order of their timestamps, so players find
+            // them next to each other in the file.
+            var s = 0
+            fun writeSoundUpTo(ptsUs: Long) {
+                if (soundTrack < 0) return
+                while (s < sound.size && sound[s].ptsUs <= ptsUs) {
+                    val data = sound[s].frame.data
+                    info.set(0, data.size, sound[s].ptsUs, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                    muxer.writeSampleData(soundTrack, ByteBuffer.wrap(data), info)
+                    s++
+                }
+            }
             snapshot.frames.forEachIndexed { i, f ->
                 if (!snapshot.read(f, tmp)) error("The buffer was reset while saving.")
                 var rel = f.ptsUs - snapshot.startPtsUs
@@ -500,9 +516,11 @@ object Mp4Writer {
                 last = rel
                 pts[i] = rel
                 keys[i] = f.isKey
+                writeSoundUpTo(rel)
                 info.set(0, f.size, rel, if (f.isKey) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                 muxer.writeSampleData(track, ByteBuffer.wrap(tmp, 0, f.size), info)
             }
+            writeSoundUpTo(Long.MAX_VALUE)
             muxer.stop()
             started = false
             return ClipIndex(pts, keys)
@@ -512,9 +530,9 @@ object Mp4Writer {
         }
     }
 
-    fun write(snapshot: ReplaySnapshot, file: File, rotationDegrees: Int): ClipIndex {
+    fun write(snapshot: ReplaySnapshot, file: File, rotationDegrees: Int, audio: AudioClip? = null): ClipIndex {
         file.delete()
-        return write(snapshot, MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), rotationDegrees)
+        return write(snapshot, MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), rotationDegrees, audio)
     }
 }
 

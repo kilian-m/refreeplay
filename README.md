@@ -10,7 +10,7 @@ recording into memory, so you can look back at what just happened:
   seconds ago. Set up the phone, do your pattern, then walk over and watch yourself, like an
   outside eye on your technique and posture.
 
-Clips can be cut to length and saved, or quick-saved with one tap.
+Clips can be cut to length and saved, or quick-saved with one tap. Saved videos have sound.
 
 ## Install
 
@@ -39,6 +39,10 @@ Or with USB debugging: `adb install -r ReFreePlay.apk`
 - **REPLAY** (it shows the replay length) opens the replay screen.
 - **Quick save** stores the whole buffer (the last *N* seconds) in `Movies/ReFreePlay`, without asking.
   With camera phones, every camera gets its own video, named after it.
+- **Sound**: the microphone is recorded along with the picture and goes into every saved video.
+  The replay on the phone itself plays without sound. Android asks for the microphone once; if you
+  say no, videos are saved without sound (to change this later: Android Settings → Apps →
+  ReFreePlay → Permissions).
 - **Volume keys** or a **Bluetooth selfie remote** (it sends Volume Up) also start a replay.
 - Pinch to zoom; double-tap resets the zoom.
 - With a display delay, the blue **⏱ DELAY** badge shows it (tap it to open the settings).
@@ -75,6 +79,9 @@ Rotating doesn't interrupt recording. Replays are shown upright according to how
 held when the button was pressed. In landscape, REPLAY and Quick save sit at the bottom left, so they
 stay reachable on a half-folded foldable phone standing like a camera stand.
 
+Android's navigation buttons (back, home, recent apps) stay visible: at the bottom in portrait, at
+the side in landscape. The picture and the app's buttons keep clear of them.
+
 ### More cameras: camera phones
 A phone normally works on its own: it is the **main phone**, with its camera and the replays.
 Other phones can be added as more cameras. Such a **camera phone** only sends its picture over
@@ -94,6 +101,8 @@ as usual. No router or internet is needed: the main phone opens its own hotspot.
   next camera at the same moment, playing or paused. Cutting and saving apply to the camera on
   screen; **Quick save** on the live screen saves all cameras. The phones compare their clocks
   once a second, so the cameras line up to about a frame.
+- **Sound comes from the main phone only.** Camera phones record none; the videos of all cameras
+  are saved with the main phone's sound.
 - **Everything is set on the main phone.** Replay length and display delay apply to all cameras.
   ⚙ lists the camera phones; **Camera settings** next to one chooses its camera, resolution,
   frame rate and quality. A camera phone's own ⚙ only lets it become a main phone again.
@@ -154,6 +163,8 @@ Camera2 ──┬──> SurfaceView (live preview)
                            ├─ REPLAY / REVIEW → virtual MP4 (header generated, frames read from RAM) → ExoPlayer
                            ├─ Display delay → MediaCodec decoder → TextureView, each frame shown N s late
                            └─ Quick save / cut → MediaMuxer (copy, no re-encoding) → Movies/ReFreePlay or "Save as…"
+                                                     ↑
+Microphone ──> AAC encoder ──> AudioRecorder: the same length of sound in memory, added when saving
 ```
 
 | File | Purpose |
@@ -161,6 +172,7 @@ Camera2 ──┬──> SurfaceView (live preview)
 | `CameraCatalog.kt` | Lists cameras/lenses, resolutions and frame rates; picks defaults |
 | `CameraController.kt` | Camera2 session, zoom |
 | `VideoEncoder.kt` | Surface-input H.264 encoder that feeds the buffer |
+| `AudioRecorder.kt` | Main phone: records the microphone as AAC, keeps as much of it as the video buffers hold, and places it in a saved video by the time each frame was recorded |
 | `StreamLink.kt` | Camera phones: sends the encoder's output over a TCP connection into a buffer on the main phone (sender, receiver for several camera phones, wire format, clock comparison, reconnecting) |
 | `Pairing.kt` | Camera phones: the main phone's hotspot, joining it from a camera phone, and the QR code that carries the connection data |
 | `CameraRemote.kt` | Camera phones: what their cameras can do and which settings the main phone chose for them, as JSON |

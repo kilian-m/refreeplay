@@ -170,6 +170,10 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     private var config: CaptureConfig? = null
     private var encoder: VideoEncoder? = null
 
+    /** Main phone: the microphone's sound, kept as long as the video and saved with it. */
+    private val audio = AudioRecorder { msg -> ui.post { onAudioProblem(msg) } }
+    private var audioProblemTold = false
+
     // Video stream. Camera phone: the encoder's output goes through [sender] to the main phone.
     // Main phone: [receiver] hands what the camera phones send to their feeds' buffers.
     private var sender: StreamSender? = null
@@ -222,6 +226,9 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     private var surfaceH = 0
     private var permissionAsked = false
 
+    /** The microphone permission was asked for in this run of the app. */
+    private var microphoneAsked = false
+
     // Delayed view
     private var delaySurface: Surface? = null
     private var viewerRunning = false
@@ -264,8 +271,14 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     private var estimateScale = 1f
 
     private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) startPipeline()
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            // Only a real "no" is remembered: Android answers nothing at all when its question was
+            // interrupted, and "Only this time" is asked again at the next start.
+            if (result[Manifest.permission.RECORD_AUDIO] == false) {
+                getSharedPreferences("hints", MODE_PRIVATE).edit().putBoolean("microphoneDenied", true).apply()
+                toast("Videos are saved without sound. To change this, allow the microphone in Android Settings → Apps → ReFreePlay.")
+            }
+            if (hasPermission(Manifest.permission.CAMERA)) startPipeline()
             else showMessage("Camera permission is required.\nGrant it in Android Settings → Apps → ReFreePlay.")
         }
 
@@ -378,7 +391,9 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val c = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            // Everything stays clear of the camera cutout and of Android's navigation buttons
+            // (at the bottom, or at a side in landscape).
+            val c = insets.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.navigationBars())
             v.setPadding(c.left, c.top, c.right, c.bottom)
             insets
         }
@@ -444,7 +459,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     override fun onResume() {
         super.onResume()
-        hideSystemBars()
+        showOnlyNavigationBar()
         ui.post(ticker)
         applyOrientationLayout()
         startForMode()
@@ -483,13 +498,17 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
+        if (hasFocus) showOnlyNavigationBar()
     }
 
-    private fun hideSystemBars() {
+    /**
+     * Hides the status bar. Android's navigation buttons (back, home, recent apps) stay, so the
+     * app can be left like any other; the layout keeps clear of them (see the insets listener).
+     */
+    private fun showOnlyNavigationBar() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
+            hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
@@ -547,14 +566,29 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             activeMode = prefs.mode
         }
         applyLiveUi()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+        val cameraAllowed = hasPermission(Manifest.permission.CAMERA)
+        val ask = ArrayList<String>()
+        if (!cameraAllowed && !permissionAsked) ask.add(Manifest.permission.CAMERA)
+        // The main phone records the sound. Whoever says no to the microphone gets videos without
+        // sound and is not asked again at every start.
+        if (isMain && (cameraAllowed || ask.isNotEmpty()) && !hasPermission(Manifest.permission.RECORD_AUDIO) &&
+            !microphoneAsked && !getSharedPreferences("hints", MODE_PRIVATE).getBoolean("microphoneDenied", false)
+        ) {
+            microphoneAsked = true
+            ask.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (ask.isNotEmpty()) {
+            // Recording starts when the question is answered.
+            permissionAsked = true
+            permissionLauncher.launch(ask.toTypedArray())
+        } else if (cameraAllowed) {
             startPipeline()
             keepBufferWhilePaused = false
-        } else if (!permissionAsked) {
-            permissionAsked = true
-            permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
+
+    private fun hasPermission(name: String): Boolean =
+        ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED
 
     private fun leaveMode(old: Int) {
         if (inReplay) exitReplay()
@@ -570,6 +604,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             }
         }
         ownFeed.buffer.release()
+        audio.clear()
         config = null
         showingDelayWait = false
         messageText.visibility = View.GONE
@@ -770,7 +805,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
                     "dropped frames, a stuttering picture, heat. Watch the status line for warnings."
             )
             .setPositiveButton("OK", null)
-            .setOnDismissListener { hideSystemBars() }
+            .setOnDismissListener { showOnlyNavigationBar() }
             .show()
     }
 
@@ -1029,6 +1064,15 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         measuredFps = 0.0
         cameraActive = true
         camera.start(cfg, previewView.holder.surface, enc.inputSurface)
+        // Sound is recorded while the camera runs, on the main phone only.
+        if (isMain && hasPermission(Manifest.permission.RECORD_AUDIO)) audio.start()
+    }
+
+    private fun onAudioProblem(message: String) {
+        Log.w(TAG, "no sound: $message")
+        if (audioProblemTold) return
+        audioProblemTold = true
+        toast("No sound is recorded: $message")
     }
 
     /** Seconds the buffer keeps: the replay length (and enough for the display delay). */
@@ -1050,6 +1094,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     /** Sizes [target] for video of [bitrate]. Discards the video it holds. */
     private fun configureBuffer(target: FrameRingBuffer, bitrate: Int, resetFormat: Boolean): Boolean {
         val seconds = activeBufferSeconds()
+        audio.keepUs = (seconds * 1_000_000).toLong() + 10_000_000
         // Reserve up to the safe maximum, but start with the estimated need; the buffer grows only if
         // the real bitrate is higher (unused memory is never touched, so it costs nothing).
         val estimate = (BufferSizing.bytesFor(bitrate, seconds) * estimateScale).toLong()
@@ -1074,6 +1119,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     /** Stops only the camera; the encoder and the buffered video are kept. */
     private fun pauseCamera() {
         camera.stop()
+        audio.stop()
         cameraActive = false
     }
 
@@ -1525,6 +1571,9 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     /** The clip that is playing. */
     private var replayClip: ReplayClip? = null
 
+    /** The main phone's sound from the time of the open replay; saved with any of its clips. */
+    private var replayAudio: AudioClip? = null
+
     /** How long before the end of the clip that reaches furthest the playing one ends, in ms. */
     private var replayEndGapMs = 0L
 
@@ -1548,7 +1597,12 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             return
         }
         val freeze = !review
-        if (freeze) feeds.forEach { it.buffer.setFrozen(true) }
+        // The sound up to now, for saving parts of this replay later.
+        replayAudio = audio.clip()
+        if (freeze) {
+            feeds.forEach { it.buffer.setFrozen(true) }
+            audio.frozen = true
+        }
         stopViewer()
         showingDelayWait = false
         Log.i(TAG, "replay %.1fs: %d frames, %d kB, prepared in %d ms".format(
@@ -1590,6 +1644,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     private fun resumeRecording() {
         feeds.forEach { it.buffer.setFrozen(false) }
+        audio.frozen = false
         requestKeyFrame()
     }
 
@@ -1646,6 +1701,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         replayClips.forEach { it.snapshot.release() }
         replayClips.clear()
         replayClip = null
+        replayAudio = null
         replayMp4 = null
         replayIndex = null
         if (replayFrozeBuffer) resumeRecording()
@@ -1883,8 +1939,9 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         if (!clip.retain()) return
         val out = File(cacheDir, "clip.mp4")
         val rotation = replayRotation
+        val sound = replayAudio
         io.execute {
-            val result = runCatching { Mp4Writer.write(clip, out, rotation) }
+            val result = runCatching { Mp4Writer.write(clip, out, rotation, sound) }
             clip.release()
             ui.post {
                 result.onSuccess {
@@ -1929,7 +1986,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     /**
      * Quick save of the whole buffer (live / delay screen): straight into Movies/ReFreePlay.
-     * With camera phones, every camera gets its own video, named after it.
+     * With camera phones, every camera gets its own video, named after it, all with this phone's sound.
      */
     private fun quickSaveBuffer() {
         if (quickSaving) return
@@ -1948,14 +2005,15 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             return
         }
         quickSaving = true
-        saveToGallery(clips) { quickSaving = false }
+        saveToGallery(clips, audio.clip()) { quickSaving = false }
     }
 
     /**
      * Writes each of [clips] (copying the compressed frames, no re-encoding) into a new video in
-     * Movies/ReFreePlay and releases it, then calls [onDone] on the UI thread.
+     * Movies/ReFreePlay and releases it, then calls [onDone] on the UI thread. Every video gets
+     * the part of [sound] that was recorded at the same time.
      */
-    private fun saveToGallery(clips: List<GalleryClip>, onDone: () -> Unit) {
+    private fun saveToGallery(clips: List<GalleryClip>, sound: AudioClip?, onDone: () -> Unit) {
         val seconds = clips.maxOf { (it.snap.endPtsUs - it.snap.startPtsUs) / 1e6 }
         toast(if (clips.size == 1) "Saving %.1f s…".format(seconds) else "Saving %.1f s of %d cameras…".format(seconds, clips.size))
         io.execute {
@@ -1967,7 +2025,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
                     try {
                         contentResolver.openFileDescriptor(uri, "rw")!!.use { pfd ->
                             val muxer = MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                            Mp4Writer.write(clip.snap, muxer, clip.rotation)
+                            Mp4Writer.write(clip.snap, muxer, clip.rotation, sound)
                         }
                         publishGalleryEntry(uri)
                     } catch (e: Exception) {
@@ -2283,7 +2341,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             .setTitle("Settings")
             .setView(view)
             .setOnDismissListener {
-                hideSystemBars()
+                showOnlyNavigationBar()
                 if (!isFinishing && !isDestroyed) {
                     applySettings(draft())
                     afterwards?.invoke()
@@ -2411,7 +2469,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             .setTitle("${feedName(feed)} · ${peer.name}")
             .setView(ScrollView(this).apply { addView(box) })
             .setOnDismissListener {
-                hideSystemBars()
+                showOnlyNavigationBar()
                 val c = choice()
                 if (isFinishing || isDestroyed || c == null || c == current) return@setOnDismissListener
                 val why = problem(c)
@@ -2420,7 +2478,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
                         .setTitle("Settings not applied")
                         .setMessage(why)
                         .setPositiveButton("OK", null)
-                        .setOnDismissListener { hideSystemBars() }
+                        .setOnDismissListener { showOnlyNavigationBar() }
                         .show()
 
                     receiver?.sendConfig(peer, CameraRemote.choiceText(c)) == true -> toast("Sent to ${feedName(feed)}")
@@ -2498,7 +2556,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             .setMessage("$problem\n\nIf you continue anyway, the replay may be shorter than set and the phone may run low on memory.")
             .setPositiveButton("Change settings") { _, _ -> showSettings() }
             .setNegativeButton("Continue anyway", null)
-            .setOnDismissListener { hideSystemBars() }
+            .setOnDismissListener { showOnlyNavigationBar() }
             .show()
     }
 
@@ -2527,7 +2585,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
                 .setMessage(problem)
                 .setPositiveButton("Change settings") { _, _ -> showSettings(d) }
                 .setNegativeButton("Discard changes", null)
-                .setOnDismissListener { hideSystemBars() }
+                .setOnDismissListener { showOnlyNavigationBar() }
                 .show()
             return
         }
