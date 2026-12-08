@@ -1,14 +1,14 @@
 # ReFreePlay
 
 **Instant replay and delayed video for Android.** ReFreePlay (referee + free play + replay) keeps
-recording into memory, so you can look back at what just happened:
+recording into memory, so you can look back at what just happened. It works for any sport, for
+dancing and for anything else that moves too fast to judge at once:
 
-- **Refereeing**, e.g. in combat juggling: when a situation was too fast to judge, press
-  **REPLAY**. The last *N* seconds play immediately. You can scrub, step frame by frame and slow
-  it down to ½, ¼ or ⅛ speed.
+- **Refereeing**: when a situation was too fast to judge, press **REPLAY**. The last *N* seconds
+  play immediately. You can scrub, step frame by frame and slow it down to ½, ¼ or ⅛ speed.
 - **Practice**: set a display delay and the screen continuously shows what the camera saw *N*
-  seconds ago. Set up the phone, do your pattern, then walk over and watch yourself, like an
-  outside eye on your technique and posture.
+  seconds ago, like a mirror that runs late. Set up the phone, do your exercise, then walk over
+  and watch yourself, like an outside eye on your technique and posture.
 
 Clips can be cut to length and saved, or quick-saved with one tap. Saved videos have sound.
 
@@ -204,8 +204,17 @@ adb logcat -s ReFreePlay
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, change and share for any
-**non-commercial** purpose, for example personal use, hobby projects, non-profit clubs,
-teaching and research. Commercial use needs separate permission from the author.
+Copyright (C) 2026 kilian-m
 
-Uses AndroidX, Material Components and Media3 (ExoPlayer), all under the Apache License 2.0.
+ReFreePlay is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License, version 3](LICENSE), as published by the Free Software Foundation.
+In short: anyone may use, change and share it for any purpose; whoever passes on a changed
+version must publish its source under the same license.
+
+ReFreePlay is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+license for details.
+
+Versions up to 0.8 were released under the PolyForm Noncommercial License 1.0.0.
+
+Uses AndroidX, Material Components, Media3 (ExoPlayer) and ZXing, all under the Apache License 2.0.
