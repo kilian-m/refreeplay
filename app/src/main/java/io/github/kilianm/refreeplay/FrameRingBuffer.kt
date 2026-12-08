@@ -129,8 +129,7 @@ class FrameRingBuffer : FrameSink {
     var generation = 0
         private set
 
-    // Freezing (referee replay): new frames are not stored while a replay is watched.
-    private var frozen = false
+    // After an interruption, storing resumes at a key frame, with the timestamps shifted by [offsetUs].
     private var awaitKey = false
     private var offsetUs = 0L
     private var lastIntervalUs = 16_667L
@@ -204,8 +203,9 @@ class FrameRingBuffer : FrameSink {
     private fun resetIndex() {
         frames.clear()
         writePos = 0L
+        leftFrom = 0
+        leftTo = 0
         bytes = 0
-        frozen = false
         awaitKey = false
         offsetUs = 0
         pins.clear()
@@ -220,17 +220,6 @@ class FrameRingBuffer : FrameSink {
 
     @Synchronized
     fun currentFormat(): MediaFormat? = format
-
-    /**
-     * While frozen, incoming frames are dropped. After unfreezing, storing resumes at the
-     * next key frame and timestamps are shifted so the recording continues without a gap.
-     */
-    @Synchronized
-    fun setFrozen(value: Boolean) {
-        if (value == frozen) return
-        frozen = value
-        if (!value) awaitKey = true
-    }
 
     /**
      * The video was interrupted (the stream reconnected): storing resumes at the next key frame,
@@ -248,7 +237,6 @@ class FrameRingBuffer : FrameSink {
     @Synchronized
     override fun add(src: ByteBuffer, size: Int, rawPtsUs: Long, isKey: Boolean, encodedNs: Long) {
         if (arenas.isEmpty()) return
-        if (frozen) return
         if (size <= 0 || size > maxFrameBytes()) {
             awaitKey = true
             return
@@ -267,8 +255,10 @@ class FrameRingBuffer : FrameSink {
         }
         val pos = reserve(size, pts)
         if (pos < 0) {
-            // No space without overwriting a clip that is being saved: skip until the next key frame.
+            // No space without overwriting a clip that is being watched or saved, which comes
+            // first: skip until the next key frame. The status line shows that memory is full.
             awaitKey = true
+            lastLimitedNs = System.nanoTime()
             return
         }
         if (scratch.size < size) scratch = ByteArray(size + (size shr 2))
@@ -298,9 +288,10 @@ class FrameRingBuffer : FrameSink {
         var segEnd = min((p / SEGMENT + 1) * SEGMENT, limit)
         if (p + n > segEnd && segEnd >= limit && limit < capacityBytes) {
             // About to wrap around while the oldest frame is still needed: the video needs more
-            // memory than estimated, so use more of the reserved memory instead of dropping it.
+            // memory than estimated, or a clip that is being watched or saved must stay. Use more
+            // of the reserved memory instead of dropping frames.
             val head = frames.firstOrNull()
-            if (head != null && head.ptsUs > newPts - durationUs) {
+            if (head != null && (head.ptsUs > newPts - durationUs || head.ptsUs >= minPin())) {
                 limit = min(capacityBytes, max(limit + limit / 4, p + n))
                 usableBytes = limit
                 segEnd = min((p / SEGMENT + 1) * SEGMENT, limit)
@@ -310,14 +301,25 @@ class FrameRingBuffer : FrameSink {
             // Skip the rest of this segment (to the next one, or wrap around to the start):
             // frames still stored in the skipped part are the oldest ones and must go first.
             while (frames.isNotEmpty() && frames.first().offset in p until segEnd) {
-                if (!evictHead(newPts)) return -1
+                if (!evictHead(newPts)) return reserveBeyond(p, n, newPts)
             }
-            p = if (segEnd >= limit) 0L else segEnd
+            if (segEnd >= limit) {
+                // Wrapping around. Frames that were left behind by [reserveBeyond] are older than
+                // the ones at the start of the memory, so they go before those are overwritten.
+                while (frames.isNotEmpty() && frames.first().offset in leftFrom until leftTo) {
+                    if (!evictHead(newPts)) return -1
+                }
+                leftFrom = 0
+                leftTo = 0
+                p = 0L
+            } else {
+                p = segEnd
+            }
         }
         while (frames.isNotEmpty()) {
             val h = frames.first()
             if (h.offset >= p + n || h.offset + h.size <= p) break
-            if (!evictHead(newPts)) return -1
+            if (!evictHead(newPts)) return reserveBeyond(p, n, newPts)
         }
         // A clip must start with a key frame: frames left over from a partly evicted GOP are useless.
         while (frames.isNotEmpty() && !frames.first().isKey) {
@@ -325,6 +327,28 @@ class FrameRingBuffer : FrameSink {
         }
         writePos = p + n
         return p
+    }
+
+    // The part of the memory that [reserveBeyond] left behind, until the log wraps around next.
+    private var leftFrom = 0L
+    private var leftTo = 0L
+
+    /**
+     * The oldest frame lies right ahead of the write position and belongs to a clip that is being
+     * watched or saved. Instead of stopping there, the log goes on in memory it has not used yet,
+     * beyond everything stored. Returns -1 if there is none.
+     */
+    private fun reserveBeyond(p: Long, n: Int, newPts: Long): Long {
+        val head = frames.firstOrNull() ?: return -1
+        val end = usableBytes
+        // Not twice before wrapping around. Room for two frames: the first place may be too close
+        // to the end of a segment.
+        if (leftTo != 0L || head.offset < p || end + 2L * n > capacityBytes) return -1
+        leftFrom = head.offset
+        leftTo = end
+        usableBytes = min(capacityBytes, max(end + end / 4, end + 2L * n))
+        writePos = end
+        return reserve(n, newPts)
     }
 
     private fun trimByTime() {
@@ -393,13 +417,11 @@ class FrameRingBuffer : FrameSink {
         val size = maxOf(s.totalBytes + slack, s.maxFrameSize * 8L + slack)
         copy.configure(size, size, Long.MAX_VALUE / 4, true)
         copy.setFormat(s.format)
-        val tmp = ByteArray(s.maxFrameSize)
         for (f in s.frames) {
-            if (!s.read(f, tmp)) {
+            if (!copy.addCopy(s, f)) {
                 copy.release()
                 return null
             }
-            copy.add(ByteBuffer.wrap(tmp, 0, f.size), f.size, f.ptsUs, f.isKey, f.timeNs)
         }
         val snap = copy.snapshot(Long.MAX_VALUE / 4)
         if (snap == null || snap.frames.size != s.frames.size) {
@@ -408,6 +430,20 @@ class FrameRingBuffer : FrameSink {
         }
         copy.releaseWhenUnpinned = true
         return snap
+    }
+
+    /**
+     * Appends frame [f] of the pinned snapshot [from], memory to memory. A replay opens only after
+     * its clip is copied, so this must be quick: nothing is looked at, all is known from [f].
+     */
+    @Synchronized
+    private fun addCopy(from: ReplaySnapshot, f: FrameRef): Boolean {
+        val pos = reserve(f.size, f.ptsUs)
+        if (pos < 0) return false
+        if (from.source.readInto(f, from.generation, view(pos, f.size)) != f.size) return false
+        frames.addLast(FrameRef(pos, f.size, f.ptsUs, f.isKey, f.arrivalNs, f.avccSize, f.timeNs))
+        bytes += f.size
+        return true
     }
 
     /** Pins a snapshot once more (each [retain] needs its own [unpin]). Returns false if it is gone. */

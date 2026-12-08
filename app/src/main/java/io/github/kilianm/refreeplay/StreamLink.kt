@@ -542,7 +542,7 @@ class StreamReceiver(private val listener: Listener) {
 
     private fun sockets(): List<Socket> = synchronized(lock) { peers.values.mapNotNull { it.socket } }
 
-    /** Asks all camera phones for a key frame as soon as possible (after a buffer was cleared or unfrozen). */
+    /** Asks all camera phones for a key frame as soon as possible (after a buffer was cleared). */
     fun requestKeyFrame() {
         val all = sockets()
         control.execute { all.forEach { s -> runCatching { s.getOutputStream().write(StreamProtocol.CTRL_KEY_FRAME) } } }

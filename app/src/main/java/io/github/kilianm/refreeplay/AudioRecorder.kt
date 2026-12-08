@@ -112,10 +112,6 @@ class AudioRecorder(private val onProblem: (String) -> Unit) {
     @Volatile
     var keepUs = 60_000_000L
 
-    /** While true, new sound is not kept: like the video buffers while a replay is watched. */
-    @Volatile
-    var frozen = false
-
     /** Starts recording. The app must hold the RECORD_AUDIO permission. */
     fun start() {
         if (worker != null) return
@@ -150,7 +146,6 @@ class AudioRecorder(private val onProblem: (String) -> Unit) {
     private fun store(data: ByteArray, timeNs: Long) {
         synchronized(lock) {
             val seq = nextSeq++
-            if (frozen) return
             frames.addLast(AudioFrame(data, timeNs, seq))
             val most = keepUs * 1000 / frameNs + 1
             while (frames.size > most) frames.removeFirst()

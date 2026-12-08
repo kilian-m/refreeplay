@@ -90,8 +90,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         /** Folder under Movies/ used by quick save. */
         const val SAVE_FOLDER = "ReFreePlay"
 
-        /** Reviews up to this size are copied, so recording continues freely while reviewing. */
-        const val REVIEW_COPY_LIMIT = 256L shl 20
+        /** A replay's clip up to this size gets memory of its own, see [prepareClip]. */
+        const val REPLAY_COPY_LIMIT = 256L shl 20
 
         /** How long a camera phone tries to join a lost hotspot again before it gives up. */
         private const val REJOIN_TIMEOUT_MS = 20_000
@@ -236,7 +236,6 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     // Replay screen
     private var inReplay = false
-    private var replayFrozeBuffer = false
     /** The clip being shown; its snapshot stays pinned in the buffer until the replay is closed. */
     private var replayMp4: VirtualMp4? = null
     private var replayIndex: ClipIndex? = null
@@ -269,6 +268,10 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     /** Testing only, see [applyIntentSettings]. */
     private var estimateScale = 1f
+
+    // Testing only, see [applyIntentSettings].
+    private var replayCopyLimit = REPLAY_COPY_LIMIT
+    private var budgetLimit = Long.MAX_VALUE
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -438,6 +441,10 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         // - selfTest: the main phone also connects to itself as a camera phone (same picture twice)
         if (ex.containsKey("logPairing")) logPairing = ex.getBoolean("logPairing")
         if (ex.containsKey("selfTest")) selfTest = ex.getBoolean("selfTest")
+        // - copyMb: replay clips above this size stay in the buffer instead of getting a copy
+        // - budgetMb: the most memory all buffers together may use
+        if (ex.containsKey("copyMb")) replayCopyLimit = ex.getInt("copyMb").toLong() shl 20
+        if (ex.containsKey("budgetMb")) budgetLimit = ex.getInt("budgetMb").toLong() shl 20
         ex.getString("pair")?.let { text -> ui.post { if (isCameraOnly) onQrText(text) } }
         if (ex.getBoolean("share", false)) ui.post { addCameraPhone() }
     }
@@ -1080,7 +1087,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         BufferSizing.bufferSeconds(prefs.replaySeconds, prefs.delaySeconds)
 
     /** Memory one buffer may use: the safe maximum, shared by all cameras whose video this phone keeps. */
-    private fun bufferBudget(): Long = BufferSizing.maxBytes(this) / feeds.size
+    private fun bufferBudget(): Long = min(BufferSizing.maxBytes(this), budgetLimit) / feeds.size
 
     /** Sizes all buffers in use anew (another length, or another share of the memory). Discards their video. */
     private fun reconfigureBuffers() {
@@ -1551,7 +1558,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         return if (b.limitedByMemory) "$ready  ·  ⚠ memory full" else ready
     }
 
-    // ---------------------------------------------------------------- replay / review
+    // ---------------------------------------------------------------- replay
 
     /** One camera's part of an open replay. Its snapshot stays pinned in the buffer until the replay is closed. */
     private class ReplayClip(val feed: Feed, val mp4: VirtualMp4, val rotation: Int) {
@@ -1578,31 +1585,24 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
     private var replayEndGapMs = 0L
 
     /**
-     * Opens the replay screen with the last replay length.
-     * Without a display delay (referee use) the buffers are frozen, so the decision break is not
-     * recorded. With a display delay (practice) recording continues, so the delayed picture goes on.
+     * Opens the replay screen with the last replay length. Recording goes on meanwhile; what the
+     * replay shows is kept until it is closed (see [prepareClip]).
      * With several cameras there is a clip of each, to switch between while watching.
      */
     private fun triggerReplay() {
         if (inReplay || isCameraOnly) return
         val seconds = prefs.replaySeconds
-        val review = displayDelay() > 0f
-        // The replay is played straight from the buffers (no file is written), so it opens at once.
+        // The replay is played from memory (no file is written), so it opens at once.
         val t0 = SystemClock.elapsedRealtime()
-        val clips = feeds.mapNotNull { prepareClip(it, seconds, review) }
+        val clips = feeds.mapNotNull { prepareClip(it, seconds) }
         // Start with the camera that was on screen, if it has video.
         val first = clips.firstOrNull { it.feed === shownFeed } ?: clips.firstOrNull()
         if (first == null) {
             toast("Nothing recorded yet")
             return
         }
-        val freeze = !review
         // The sound up to now, for saving parts of this replay later.
         replayAudio = audio.clip()
-        if (freeze) {
-            feeds.forEach { it.buffer.setFrozen(true) }
-            audio.frozen = true
-        }
         stopViewer()
         showingDelayWait = false
         Log.i(TAG, "replay %.1fs: %d frames, %d kB, prepared in %d ms".format(
@@ -1612,11 +1612,18 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         messageText.visibility = View.GONE
         replayClips.clear()
         replayClips.addAll(clips)
-        enterReplay(first, freeze)
+        enterReplay(first)
     }
 
-    /** The last [seconds] of a camera as a clip, or null if it has no video. */
-    private fun prepareClip(feed: Feed, seconds: Float, review: Boolean): ReplayClip? {
+    /**
+     * The last [seconds] of a camera as a clip, or null if it has no video.
+     *
+     * The clip must outlast the recording that goes on while it is watched. Up to
+     * [REPLAY_COPY_LIMIT] it gets memory of its own, which takes a moment. A larger one stays where
+     * it is, pinned: the buffer then records into memory it has spare, and only stops recording
+     * when none is left.
+     */
+    private fun prepareClip(feed: Feed, seconds: Float): ReplayClip? {
         val info = feedInfo(feed) ?: return null
         val source = feed.buffer
         val pinned = source.snapshot((seconds * 1_000_000).toLong()) ?: return null
@@ -1625,8 +1632,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
             return null
         }
         var snap: ReplaySnapshot = pinned
-        if (review && pinned.totalBytes <= REVIEW_COPY_LIMIT) {
-            // A review keeps recording: work on a copy, so the pinned frames do not block the buffer.
+        if (pinned.totalBytes <= replayCopyLimit) {
             val copy = runCatching { source.copyOf(pinned) }.getOrNull()
             if (copy != null) {
                 pinned.release()
@@ -1642,15 +1648,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         }
     }
 
-    private fun resumeRecording() {
-        feeds.forEach { it.buffer.setFrozen(false) }
-        audio.frozen = false
-        requestKeyFrame()
-    }
-
-    private fun enterReplay(first: ReplayClip, froze: Boolean) {
+    private fun enterReplay(first: ReplayClip) {
         inReplay = true
-        replayFrozeBuffer = froze
         playerView.visibility = View.VISIBLE
         delayView.visibility = View.GONE
         delayBadge.visibility = View.GONE
@@ -1704,8 +1703,6 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
         replayAudio = null
         replayMp4 = null
         replayIndex = null
-        if (replayFrozeBuffer) resumeRecording()
-        replayFrozeBuffer = false
         playerView.visibility = View.GONE
         replayControls.visibility = View.GONE
         replayBadge.visibility = View.GONE

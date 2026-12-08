@@ -34,8 +34,8 @@ Security and privacy while installing.
 - **REPLAY** opens the replay. The volume keys and a Bluetooth selfie remote do the same.
 - **Quick save** stores everything in memory as a video in `Movies/ReFreePlay`.
 - Pinch to zoom; double-tap resets the zoom.
-- Without a display delay, recording pauses while a replay is open, so the incident stays in
-  memory during the decision break. With a display delay, recording continues.
+- Recording continues while a replay is open. What the replay shows stays available until you
+  close it, however long that takes.
 - The microphone's sound goes into every saved video; the replay on the phone itself is silent.
   If you deny the microphone permission, videos are saved without sound.
 
