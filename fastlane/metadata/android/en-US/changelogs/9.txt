@@ -1,0 +1,3 @@
+- Recording continues while a replay is open, with or without a display delay.
+- The replay stays available until you close it. If memory runs out, recording stops instead and the status line shows "memory full".
+- ReFreePlay is now free software under GPL-3.0.

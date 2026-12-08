@@ -22,7 +22,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <io.github.kilianm.refreeplay.AspectSurfaceView
+        <io.github.kilian_m.refreeplay.AspectSurfaceView
             android:id="@+id/previewView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -309,7 +309,7 @@
             android:textColor="#FFFFFF"
             android:textSize="13sp" />
 
-        <io.github.kilianm.refreeplay.MiniTimeline
+        <io.github.kilian_m.refreeplay.MiniTimeline
             android:id="@+id/miniProgress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />

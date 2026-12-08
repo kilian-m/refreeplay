@@ -1,4 +1,4 @@
-package io.github.kilianm.refreeplay
+package io.github.kilian_m.refreeplay
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -417,7 +417,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, CameraControll
 
     /**
      * Optional launch extras, handy for testing over adb, e.g.
-     * `adb shell am start -n io.github.kilianm.refreeplay/.MainActivity --ef replay 30 --ef delay 3`
+     * `adb shell am start -n io.github.kilian_m.refreeplay/.MainActivity --ef replay 30 --ef delay 3`
      */
     private fun applyIntentSettings(intent: Intent?) {
         val ex = intent?.extras ?: return

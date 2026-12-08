@@ -1,4 +1,4 @@
-package io.github.kilianm.refreeplay
+package io.github.kilian_m.refreeplay
 
 import android.media.MediaFormat
 import android.net.Uri

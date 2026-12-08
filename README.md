@@ -122,7 +122,7 @@ For testing over USB, settings can be passed as launch extras; the app logs unde
 `ReFreePlay`:
 
 ```
-adb shell am start -n io.github.kilianm.refreeplay/.MainActivity --ef replay 30 --ef delay 3
+adb shell am start -n io.github.kilian_m.refreeplay/.MainActivity --ef replay 30 --ef delay 3
 adb logcat -s ReFreePlay
 ```
 

@@ -1,0 +1,24 @@
+ReFreePlay keeps recording the camera into memory, so you can look back at what just happened. It works for any sport, for dancing and for anything else that moves too fast to judge at once.
+
+<b>Three ways to use it</b>
+
+<ul>
+<li><b>Refereeing:</b> when a situation was too fast to judge, press REPLAY. The last seconds play immediately. Scrub, step frame by frame and slow down to ⅛ speed.</li>
+<li><b>Practice:</b> set a display delay and the screen shows what the camera saw some seconds ago, like a mirror that runs late. Do your exercise, then walk over and watch yourself.</li>
+<li><b>Catching the moment:</b> leave ReFreePlay running while you try something again and again. When it finally works, press Quick save and keep just those seconds, instead of filming for half an hour and filling the phone with one huge video.</li>
+</ul>
+
+<b>Features</b>
+
+<ul>
+<li>Replay length from 1 to 600 seconds, limited by the phone's memory</li>
+<li>Recording continues while a replay is open</li>
+<li>Cut a clip and save it, with sound, without re-encoding</li>
+<li>Choice of camera, resolution, frame rate and quality</li>
+<li>Volume keys or a Bluetooth remote open the replay</li>
+<li>Experimental: more phones as extra cameras over a local Wi-Fi hotspot</li>
+</ul>
+
+<b>Privacy</b>
+
+Video stays in memory until you save it. ReFreePlay makes no connections to the internet and has no accounts, no ads and no trackers. The camera and the microphone are used for recording. The network permission is only used to connect your own phones to each other over a local hotspot when you add a camera phone.

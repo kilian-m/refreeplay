@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "io.github.kilianm.refreeplay"
+    namespace = "io.github.kilian_m.refreeplay"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.kilianm.refreeplay"
+        applicationId = "io.github.kilian_m.refreeplay"
         minSdk = 29
         targetSdk = 34
         versionCode = 9
