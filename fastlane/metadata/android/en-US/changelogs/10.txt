@@ -1,0 +1,2 @@
+- New application ID: io.github.kilian_m.refreeplay. Android treats this as a new app. A version 0.9 or earlier that was installed from GitHub is not updated and has to be uninstalled by hand.
+- No other changes.

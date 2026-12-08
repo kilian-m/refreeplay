@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.kilian_m.refreeplay"
         minSdk = 29
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.9"
+        versionCode = 10
+        versionName = "0.10"
     }
 
     buildTypes {
