@@ -1,0 +1,2 @@
+- No visible changes: the app works as in 0.10.
+- The code was reorganised and now has automated tests.
