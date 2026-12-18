@@ -23,7 +23,7 @@
                 style="@style/TextAppearance.Material3.LabelLarge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Camera" />
+                android:text="@string/label_camera" />
 
             <Spinner
                 android:id="@+id/spCamera"
@@ -35,7 +35,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Resolution" />
+                android:text="@string/label_resolution" />
 
             <Spinner
                 android:id="@+id/spResolution"
@@ -47,7 +47,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Frame rate" />
+                android:text="@string/label_frame_rate" />
 
             <Spinner
                 android:id="@+id/spFps"
@@ -59,7 +59,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Quality (bitrate)" />
+                android:text="@string/label_quality" />
 
             <Spinner
                 android:id="@+id/spQuality"
@@ -85,7 +85,7 @@
                     style="@style/TextAppearance.Material3.LabelLarge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Replay length (s)" />
+                    android:text="@string/label_replay_length" />
 
                 <EditText
                     android:id="@+id/etReplay"
@@ -107,7 +107,7 @@
                     style="@style/TextAppearance.Material3.LabelLarge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Display delay (s)" />
+                    android:text="@string/label_display_delay" />
 
                 <EditText
                     android:id="@+id/etDelay"
@@ -132,7 +132,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="More cameras" />
+            android:text="@string/more_cameras" />
 
         <!-- One row per connected camera phone, filled in code. -->
         <LinearLayout
@@ -147,14 +147,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Add a camera phone (show QR code)" />
+            android:text="@string/add_camera_phone" />
 
         <TextView
             style="@style/TextAppearance.Material3.LabelLarge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="This phone is" />
+            android:text="@string/this_phone_is" />
 
         <Spinner
             android:id="@+id/spMode"

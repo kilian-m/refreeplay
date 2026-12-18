@@ -118,6 +118,9 @@ Requires JDK 17 and the Android SDK (platform 35). Open the folder in Android St
 `gradlew assembleRelease`. The APK is signed with the local debug key, so it can be sideloaded:
 `app/build/outputs/apk/release/app-release.apk`.
 
+`gradlew testDebugUnitTest lintDebug` runs the unit tests and Android lint. Lint errors stop the
+build, and so does text shown to the user that is not in `res/values/strings.xml`.
+
 For testing over USB, settings can be passed as launch extras; the app logs under the tag
 `ReFreePlay`:
 

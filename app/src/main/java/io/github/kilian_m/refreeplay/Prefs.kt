@@ -54,6 +54,19 @@ class Prefs(context: Context) {
         get() = sp.getString("deviceId", null)
             ?: java.util.UUID.randomUUID().toString().also { sp.edit().putString("deviceId", it).apply() }
 
+    // What the user was already told or asked; kept apart from the settings.
+    private val hints = context.getSharedPreferences("hints", Context.MODE_PRIVATE)
+
+    /** The user said no to the microphone: videos have no sound, and the question is not asked again. */
+    var microphoneDenied: Boolean
+        get() = hints.getBoolean("microphoneDenied", false)
+        set(v) = hints.edit().putBoolean("microphoneDenied", v).apply()
+
+    /** How often the tap gestures of the replay screen were explained. */
+    var controlsHintShown: Int
+        get() = hints.getInt("controlsHint", 0)
+        set(v) = hints.edit().putInt("controlsHint", v).apply()
+
     companion object {
         /** Camera and replay on this phone; camera phones can be added as more cameras. */
         const val MODE_MAIN = 0
@@ -71,6 +84,9 @@ object BufferSizing {
     /** The delayed view needs a little more than the delay itself in the buffer. */
     const val DELAY_MARGIN_S = 0.6f
 
+    private const val HEADROOM = 1.2
+    private const val BURST_SECONDS = 3
+
     /** Seconds the buffer must hold for a replay length and a delay (0 = live view). */
     fun bufferSeconds(replaySeconds: Float, delaySeconds: Float): Float =
         if (delaySeconds > 0f) max(replaySeconds, delaySeconds + DELAY_MARGIN_S) else replaySeconds
@@ -80,7 +96,7 @@ object BufferSizing {
      * plus 3 s for the key-frame granularity and short bursts.
      */
     fun bytesFor(bitrate: Int, seconds: Float): Long =
-        (bitrate / 8.0 * (seconds * 1.2 + 3)).toLong().coerceAtLeast(16L shl 20)
+        (bitrate / 8.0 * (seconds * HEADROOM + BURST_SECONDS)).toLong().coerceAtLeast(16L shl 20)
 
     fun totalRam(context: Context): Long {
         val info = ActivityManager.MemoryInfo()
@@ -94,7 +110,7 @@ object BufferSizing {
      */
     fun maxBytes(context: Context): Long = (totalRam(context) * 0.30).toLong().coerceAtLeast(256L shl 20)
 
-    /** Longest buffer (seconds) that fits into [maxBytes] at this bitrate. */
-    fun maxSeconds(context: Context, bitrate: Int): Float =
-        ((maxBytes(context) / (bitrate / 8.0) - 3) / 1.2).toFloat().coerceAtLeast(0f)
+    /** Longest buffer (seconds) that fits into [budget] bytes at [bitrate]: the reverse of [bytesFor]. */
+    fun secondsFitting(budget: Long, bitrate: Int): Float =
+        ((budget / (bitrate / 8.0) - BURST_SECONDS) / HEADROOM).toFloat().coerceAtLeast(0f)
 }

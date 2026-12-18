@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 class VideoEncoder(
     val config: CaptureConfig,
     private val sink: FrameSink,
+    /** Called on the encoder's thread with the codec's own description of what went wrong. */
     private val onError: (String) -> Unit,
 ) {
     private val thread = HandlerThread("VideoEncoder").apply { start() }
@@ -60,7 +61,7 @@ class VideoEncoder(
         }
 
         override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-            if (!released) onError("Video encoder error: ${e.diagnosticInfo}")
+            if (!released) onError(e.diagnosticInfo)
         }
     }
 

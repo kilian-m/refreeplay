@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#000000">
@@ -57,10 +56,10 @@
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
-                android:contentDescription="Settings"
+                android:contentDescription="@string/settings"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:text="⚙"
+                android:text="@string/symbol_settings"
                 android:textSize="20sp" />
 
             <!-- Main phone with camera phones: names the camera on screen; tap to see the next. -->
@@ -108,7 +107,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBig"
             style="@style/LiveReplayButton"
-            android:text="REPLAY"
+            android:text="@string/replay_button"
             app:icon="@drawable/ic_replay"
             app:iconGravity="textStart" />
 
@@ -120,7 +119,7 @@
             android:layout_margin="10dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="Quick save"
+            android:text="@string/quick_save"
             android:textSize="16sp"
             app:icon="@drawable/ic_download"
             app:iconGravity="textStart" />
@@ -242,17 +241,17 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPrevFrame"
                     style="@style/ReplayButton"
-                    android:text="◀︎|" />
+                    android:text="@string/symbol_prev_frame" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPlay"
                     style="@style/ReplayButton"
-                    android:text="▶︎" />
+                    android:text="@string/symbol_play" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnNextFrame"
                     style="@style/ReplayButton"
-                    android:text="|▶︎" />
+                    android:text="@string/symbol_next_frame" />
             </LinearLayout>
 
             <LinearLayout
@@ -265,13 +264,13 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSpeed"
                     style="@style/ReplayButton"
-                    android:text="1×" />
+                    android:text="@string/speed_full" />
 
                 <!-- Opens the cut panel, which saves the chosen part (or all of it). -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSaveClip"
                     style="@style/ReplayButton"
-                    android:contentDescription="Cut and save"
+                    android:contentDescription="@string/cut_and_save"
                     android:text=""
                     app:icon="@drawable/ic_download"
                     app:iconGravity="textStart"
@@ -280,7 +279,7 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLive"
                     style="@style/ReplayButton"
-                    android:text="LIVE"
+                    android:text="@string/live_button"
                     android:textColor="#FF8A80" />
             </LinearLayout>
         </LinearLayout>
@@ -373,17 +372,17 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTrimCancel"
                 style="@style/ReplayButton"
-                android:text="Cancel" />
+                android:text="@string/cancel" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTrimPlay"
                 style="@style/ReplayButton"
-                android:text="▶︎ Play" />
+                android:text="@string/trim_play" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTrimSaveAs"
                 style="@style/ReplayButton"
-                android:text="Save as…" />
+                android:text="@string/save_as" />
 
         </LinearLayout>
     </LinearLayout>
@@ -404,7 +403,7 @@
             android:id="@+id/qrImage"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:contentDescription="QR code for the camera phone" />
+            android:contentDescription="@string/qr_description" />
 
         <TextView
             android:id="@+id/pairText"

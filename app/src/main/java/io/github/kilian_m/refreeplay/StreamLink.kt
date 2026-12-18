@@ -439,7 +439,6 @@ class StreamSender(
     }
 
     companion object {
-        private const val TAG = "ReFreePlay"
         private const val MAX_LAG_US = 1_000_000L
         private const val STALL_NS = 3_000_000_000L
         private const val RECONNECT_MS = 300L
@@ -699,8 +698,6 @@ class StreamReceiver(private val listener: Listener) {
     }
 
     companion object {
-        private const val TAG = "ReFreePlay"
-
         /** For a sender on the same phone (testing). */
         const val LOCALHOST = "127.0.0.1"
 

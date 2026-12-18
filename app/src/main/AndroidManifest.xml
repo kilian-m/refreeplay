@@ -28,7 +28,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="ReFreePlay"
+        android:label="@string/app_name"
         android:largeHeap="true"
         android:theme="@style/Theme.ReFreePlay">
 

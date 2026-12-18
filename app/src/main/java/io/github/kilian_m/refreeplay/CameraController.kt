@@ -31,6 +31,7 @@ class CameraController(context: Context) {
 
     var listener: Listener? = null
 
+    private val res = context.resources
     private val manager = context.getSystemService(CameraManager::class.java)
     private val thread = HandlerThread("Camera").apply { start() }
     private val handler = Handler(thread.looper)
@@ -93,7 +94,7 @@ class CameraController(context: Context) {
                         if (gen == generation) {
                             device = null
                             session = null
-                            postError("Camera disconnected (is another app using it?).")
+                            postError(res.getString(R.string.camera_disconnected))
                         }
                     }
 
@@ -107,7 +108,7 @@ class CameraController(context: Context) {
                     }
                 })
             } catch (e: Exception) {
-                postError("Cannot open camera: ${e.message}")
+                postError(res.getString(R.string.cannot_open_camera, e.message))
             }
         }
     }
@@ -129,22 +130,19 @@ class CameraController(context: Context) {
                         applyRequest()
                         main.post { listener?.onCameraRunning() }
                     } catch (e: Exception) {
-                        postError("Cannot start capture: ${e.message}")
+                        postError(res.getString(R.string.cannot_start_capture, e.message))
                     }
                 }
 
                 override fun onConfigureFailed(s: CameraCaptureSession) {
                     if (gen == generation) {
-                        postError(
-                            "This camera cannot record ${cfg.width}×${cfg.height} at ${cfg.fps} fps " +
-                                "together with the preview.\nPlease choose another combination in Settings."
-                        )
+                        postError(res.getString(R.string.camera_combination, cfg.width, cfg.height, cfg.fps))
                     }
                 }
             })
             d.createCaptureSession(sc)
         } catch (e: Exception) {
-            postError("Cannot configure camera: ${e.message}")
+            postError(res.getString(R.string.cannot_configure_camera, e.message))
         }
     }
 
@@ -229,11 +227,11 @@ class CameraController(context: Context) {
     }
 
     private fun cameraErrorText(code: Int) = when (code) {
-        CameraDevice.StateCallback.ERROR_CAMERA_IN_USE -> "The camera is in use by another app."
-        CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE -> "Too many cameras are open."
-        CameraDevice.StateCallback.ERROR_CAMERA_DISABLED -> "The camera is disabled by device policy."
-        CameraDevice.StateCallback.ERROR_CAMERA_DEVICE -> "Fatal camera device error."
-        CameraDevice.StateCallback.ERROR_CAMERA_SERVICE -> "Fatal camera service error."
-        else -> "Camera error $code"
+        CameraDevice.StateCallback.ERROR_CAMERA_IN_USE -> res.getString(R.string.camera_in_use)
+        CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE -> res.getString(R.string.too_many_cameras)
+        CameraDevice.StateCallback.ERROR_CAMERA_DISABLED -> res.getString(R.string.camera_disabled)
+        CameraDevice.StateCallback.ERROR_CAMERA_DEVICE -> res.getString(R.string.camera_device_error)
+        CameraDevice.StateCallback.ERROR_CAMERA_SERVICE -> res.getString(R.string.camera_service_error)
+        else -> res.getString(R.string.camera_error_code, code)
     }
 }

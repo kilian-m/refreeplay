@@ -9,7 +9,6 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.net.Uri
 import android.net.wifi.SoftApConfiguration
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
@@ -27,6 +26,8 @@ import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /**
  * Everything the camera phone needs to reach the main phone: the main phone's hotspot and where
@@ -42,15 +43,15 @@ data class PairingInfo(
     val port: Int,
     val token: String,
 ) {
-    fun toText(): String = Uri.Builder().scheme(SCHEME).authority(AUTHORITY)
-        .appendQueryParameter("v", "1")
-        .appendQueryParameter("s", ssid)
-        .appendQueryParameter("p", passphrase)
-        .appendQueryParameter("t", security)
-        .appendQueryParameter("h", hosts.joinToString(","))
-        .appendQueryParameter("port", port.toString())
-        .appendQueryParameter("k", token)
-        .build().toString()
+    fun toText(): String = "$SCHEME://$AUTHORITY?" + listOf(
+        "v" to "1",
+        "s" to ssid,
+        "p" to passphrase,
+        "t" to security,
+        "h" to hosts.joinToString(","),
+        "port" to port.toString(),
+        "k" to token,
+    ).joinToString("&") { (key, value) -> key + "=" + encode(value) }
 
     companion object {
         const val WPA2 = "WPA2"
@@ -62,20 +63,31 @@ data class PairingInfo(
 
         /** The pairing described by a scanned QR code, or null if it is not one of ours. */
         fun parse(text: String): PairingInfo? = runCatching {
-            val u = Uri.parse(text)
-            if (u.scheme != SCHEME || u.authority != AUTHORITY) return null
-            val port = u.getQueryParameter("port")!!.toInt()
+            val prefix = "$SCHEME://$AUTHORITY?"
+            if (!text.startsWith(prefix)) return null
+            val query = HashMap<String, String>()
+            for (part in text.substring(prefix.length).substringBefore('#').split('&')) {
+                val key = decode(part.substringBefore('='))
+                if (key !in query) query[key] = decode(part.substringAfter('=', ""))
+            }
+            val port = query.getValue("port").toInt()
             if (port !in 1..65535) return null
             PairingInfo(
-                ssid = u.getQueryParameter("s")!!,
-                passphrase = u.getQueryParameter("p") ?: "",
-                security = u.getQueryParameter("t") ?: WPA2,
+                ssid = query.getValue("s"),
+                passphrase = query["p"] ?: "",
+                security = query["t"] ?: WPA2,
                 // Only plain addresses: a host name would be looked up, possibly somewhere else.
-                hosts = (u.getQueryParameter("h") ?: "").split(',').filter { IPV4.matches(it) },
+                hosts = (query["h"] ?: "").split(',').filter { IPV4.matches(it) },
                 port = port,
-                token = u.getQueryParameter("k")!!,
+                token = query.getValue("k"),
             )
         }.getOrNull()
+
+        // Written by hand, not with android.net.Uri, so that it runs in a plain unit test.
+        // Spaces travel as %20; a "+" is read as a space, as earlier versions of the app wrote none.
+        private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+        private fun decode(value: String): String = URLDecoder.decode(value, "UTF-8")
     }
 }
 
@@ -86,6 +98,7 @@ data class PairingInfo(
 class HotspotHost(context: Context) {
     class Credentials(val ssid: String, val passphrase: String, val security: String)
 
+    private val res = context.resources
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
@@ -104,31 +117,33 @@ class HotspotHost(context: Context) {
                     }
                     reservation = r
                     val c = credentials(r)
-                    if (c == null) failed("Android did not report the hotspot's name and password.") else started(c)
+                    if (c == null) failed(res.getString(R.string.hotspot_no_credentials)) else started(c)
                 }
 
                 override fun onStopped() {
                     if (gen == generation) {
                         reservation = null
-                        failed("The hotspot was switched off.")
+                        failed(res.getString(R.string.hotspot_switched_off))
                     }
                 }
 
                 override fun onFailed(reason: Int) {
                     if (gen != generation) return
                     failed(
-                        when (reason) {
-                            ERROR_NO_CHANNEL -> "No free Wi-Fi channel for the hotspot."
-                            ERROR_INCOMPATIBLE_MODE -> "The hotspot can't start while the phone's own hotspot or tethering is on."
-                            ERROR_TETHERING_DISALLOWED -> "Hotspots are not allowed on this phone."
-                            else -> "The hotspot could not be started (is Wi-Fi allowed and location switched on?)."
-                        }
+                        res.getString(
+                            when (reason) {
+                                ERROR_NO_CHANNEL -> R.string.hotspot_no_channel
+                                ERROR_INCOMPATIBLE_MODE -> R.string.hotspot_incompatible
+                                ERROR_TETHERING_DISALLOWED -> R.string.hotspot_disallowed
+                                else -> R.string.hotspot_failed
+                            }
+                        )
                     )
                 }
             }, main)
         } catch (e: Exception) {
             // Missing permission, location switched off, or a request that is still open.
-            failed("The hotspot could not be started: ${e.message}")
+            failed(res.getString(R.string.hotspot_failed_reason, e.message))
         }
     }
 

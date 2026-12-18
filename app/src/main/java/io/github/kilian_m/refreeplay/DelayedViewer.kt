@@ -14,8 +14,6 @@ class DelayedViewer(
     private val onStatus: (Double?) -> Unit,
 ) {
     companion object {
-        private const val TAG = "ReFreePlay"
-
         /** Frames are handed to the decoder this much before they are due. */
         private const val LEAD_NS = 150_000_000L
     }

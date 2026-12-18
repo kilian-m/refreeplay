@@ -25,7 +25,7 @@ object CameraRemote {
             val modes = JSONArray()
             for (size in catalog.resolutions(cam)) {
                 val rates = JSONArray()
-                for (f in catalog.fpsOptions(cam, size)) rates.put(JSONObject().put("fps", f.fps).put("label", f.label))
+                for (f in catalog.fpsOptions(cam, size)) rates.put(JSONObject().put("fps", f.fps).put("label", catalog.label(f)))
                 if (rates.length() > 0) modes.put(JSONObject().put("w", size.width).put("h", size.height).put("fps", rates))
             }
             if (modes.length() > 0) cameras.put(JSONObject().put("key", cam.key).put("label", cam.label.trim()).put("modes", modes))

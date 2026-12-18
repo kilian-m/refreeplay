@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">ReFreePlay</string>
+
+    <!-- Symbols on buttons -->
+    <string name="symbol_settings" translatable="false">⚙</string>
+    <string name="symbol_prev_frame" translatable="false">◀︎|</string>
+    <string name="symbol_next_frame" translatable="false">|▶︎</string>
+    <string name="symbol_play" translatable="false">▶︎</string>
+    <string name="symbol_pause" translatable="false">❚❚</string>
+    <string name="speed_full" translatable="false">1×</string>
+    <string name="speed_half" translatable="false">½×</string>
+    <string name="speed_quarter" translatable="false">¼×</string>
+    <string name="speed_eighth" translatable="false">⅛×</string>
+    <string name="speed_other" translatable="false">%.2f×</string>
+
+    <!-- Live screen -->
+    <string name="settings">Settings</string>
+    <string name="replay_button">REPLAY</string>
+    <string name="quick_save">Quick save</string>
+    <string name="delay_badge">⏱ DELAY %s s</string>
+    <string name="feed_this_phone">This phone</string>
+    <string name="feed_camera">Camera %d</string>
+    <string name="feed_switch" translatable="false">⇄ %s</string>
+    <string name="nothing_recorded">Nothing recorded yet</string>
+    <string name="delay_too_long">The delay is too long for this phone\'s memory at this quality.\nReduce the delay or the quality in Settings.</string>
+    <string name="delay_starts_in">Delayed view starts in %d s…</string>
+
+    <!-- Status line -->
+    <string name="status_camera_stopped">Camera stopped</string>
+    <string name="status_sending">Sending to the main phone ⇄ %.0f Mbit/s</string>
+    <string name="status_looking">Camera phone: looking for the main phone\'s QR code</string>
+    <string name="status_hotspot_lost">Camera phone: hotspot lost, joining again…</string>
+    <string name="status_joining">Camera phone: joining the hotspot…</string>
+    <string name="status_connecting">Camera phone: connecting…</string>
+    <string name="status_slow">⚠ connection too slow</string>
+    <string name="status_fps_low">⚠ only %1$d of %2$d fps</string>
+    <string name="status_own_fps_low">⚠ this phone only %1$d of %2$d fps</string>
+    <string name="status_zoom">Zoom %.1f×</string>
+    <string name="status_rate" translatable="false">⇄ %.0f Mbit/s</string>
+    <string name="status_not_connected">⚠ %s not connected</string>
+    <string name="status_recording">Recording… %1$d of %2$s s</string>
+    <string name="status_ready">Replay ready: last %s s</string>
+    <string name="status_memory_full">⚠ memory full</string>
+
+    <!-- Permissions -->
+    <string name="sound_denied">Videos are saved without sound. To change this, allow the microphone in Android Settings → Apps → ReFreePlay.</string>
+    <string name="camera_permission_needed">Camera permission is required.\nGrant it in Android Settings → Apps → ReFreePlay.</string>
+    <string name="hotspot_permission_needed">Without this permission the phone can\'t open the hotspot for camera phones.\nGrant it in Android Settings → Apps → ReFreePlay → Permissions.</string>
+
+    <!-- Camera and encoder -->
+    <string name="camera_setup_failed">Camera setup failed</string>
+    <string name="no_camera">No camera available</string>
+    <string name="no_usable_camera">No usable camera found on this device.</string>
+    <string name="no_video_sizes">Camera %s reports no video sizes.</string>
+    <string name="camera_disconnected">Camera disconnected (is another app using it?).</string>
+    <string name="cannot_open_camera">Cannot open camera: %s</string>
+    <string name="cannot_start_capture">Cannot start capture: %s</string>
+    <string name="cannot_configure_camera">Cannot configure camera: %s</string>
+    <string name="camera_combination">This camera cannot record %1$d×%2$d at %3$d fps together with the preview.\nPlease choose another combination in Settings.</string>
+    <string name="camera_in_use">The camera is in use by another app.</string>
+    <string name="too_many_cameras">Too many cameras are open.</string>
+    <string name="camera_disabled">The camera is disabled by device policy.</string>
+    <string name="camera_device_error">Fatal camera device error.</string>
+    <string name="camera_service_error">Fatal camera service error.</string>
+    <string name="camera_error_code">Camera error %d</string>
+    <string name="encoder_unsupported">The video encoder cannot record %1$d×%2$d at %3$d fps.\nPlease choose other settings.</string>
+    <string name="encoder_error">Video encoder error: %s</string>
+    <string name="encoder_stopped">%s\nRecording stopped. Try a lower resolution, quality or buffer length.</string>
+    <string name="encoder_restarted">Video encoder error: recording restarted</string>
+    <string name="no_sound">No sound is recorded: %s</string>
+    <string name="not_enough_buffer_memory">Not enough memory for the video buffer.</string>
+
+    <!-- Camera names in the settings -->
+    <string name="facing_front">Front</string>
+    <string name="facing_back">Back</string>
+    <string name="facing_external">External</string>
+    <string name="camera_label">%1$s camera %2$s%3$s</string>
+    <string name="lens_label">%1$s lens %2$s%3$s</string>
+    <string name="auto_lens">" · auto lens switching (pinch to zoom)"</string>
+    <string name="lens_description">" · %1$s ~%2$d°"</string>
+    <string name="lens_ultra_wide">ultra-wide</string>
+    <string name="lens_telephoto">telephoto</string>
+    <string name="lens_wide">wide</string>
+    <string name="fps_label">%d fps</string>
+    <string name="fps_label_unofficial">"%d fps  (not officially supported – check measured fps)"</string>
+
+    <!-- Main phone: camera phones -->
+    <string name="receiver_failed">Cannot wait for camera phones (%s).</string>
+    <string name="hotspot_starting">Starting the hotspot for camera phones…</string>
+    <string name="hotspot_retry_hint">%s\nTo try again: ⚙ → Add a camera phone.</string>
+    <string name="pair_instructions">On the other phone: open ReFreePlay, tap ⚙ and set \"This phone is\" to \"Camera phone\". It then looks for this code with its camera.\nHotspot: %s</string>
+    <string name="pair_many_warning">⚠ More than one camera phone is not tested and may overload this phone.</string>
+    <string name="pair_tap_to_close">(tap to close)</string>
+    <string name="qr_description">QR code for the camera phone</string>
+    <string name="camera_connected">%1$s connected (%2$s)</string>
+    <string name="many_cameras_title">More than one camera phone</string>
+    <string name="many_cameras_message">This is not tested. Receiving and showing several cameras may overload this phone: dropped frames, a stuttering picture, heat. Watch the status line for warnings.</string>
+    <string name="hotspot_no_credentials">Android did not report the hotspot\'s name and password.</string>
+    <string name="hotspot_switched_off">The hotspot was switched off.</string>
+    <string name="hotspot_no_channel">No free Wi-Fi channel for the hotspot.</string>
+    <string name="hotspot_incompatible">The hotspot can\'t start while the phone\'s own hotspot or tethering is on.</string>
+    <string name="hotspot_disallowed">Hotspots are not allowed on this phone.</string>
+    <string name="hotspot_failed">The hotspot could not be started (is Wi-Fi allowed and location switched on?).</string>
+    <string name="hotspot_failed_reason">The hotspot could not be started: %s</string>
+
+    <!-- Camera phone -->
+    <string name="scan_hint">Point this camera at the QR code on the main phone.\n(Main phone: ⚙ → Add a camera phone)</string>
+    <string name="hotspot_gone">The main phone\'s hotspot is gone. Joining again as soon as it is back…\nIf the main phone shows a new QR code, point this camera at it.</string>
+    <string name="joining_hotspot">Joining the main phone\'s hotspot…\nConfirm the connection if Android asks.</string>
+    <string name="join_failed">Could not join the main phone\'s hotspot. Scan its code again.</string>
+    <string name="remote_settings_changed">Camera settings changed by the main phone</string>
+
+    <!-- Replay screen -->
+    <string name="replay_badge">REPLAY · last %.1f s</string>
+    <string name="time_seconds">%.2f s</string>
+    <string name="frame_counter">frame %1$d/%2$d</string>
+    <!-- In quotes where several spaces in a row must stay. -->
+    <string name="mini_time_cut" translatable="false">"%1$s   ✂ %2$.1f s"</string>
+    <string name="controls_hint">Tap the video to hide the controls · double-tap to play/pause</string>
+    <string name="replay_error">Replay error: %s</string>
+    <string name="cut_and_save">Cut and save</string>
+    <string name="live_button">LIVE</string>
+
+    <!-- Cutting and saving -->
+    <string name="cancel">Cancel</string>
+    <string name="trim_play">▶︎ Play</string>
+    <string name="trim_stop">❚❚ Stop</string>
+    <string name="save_as">Save as…</string>
+    <string name="trim_label">"Keep %1$.2f s … %2$.2f s   (%3$.1f s)      ▶ now %4$.2f s"</string>
+    <string name="no_file_picker">No file picker available: %s</string>
+    <string name="saving_failed">Saving failed: %s</string>
+    <string name="saving">Saving %.1f s…</string>
+    <string name="saving_cameras">Saving %1$.1f s of %2$d cameras…</string>
+    <string name="saved_partly">Saved only %1$d of %2$d videos: %3$s</string>
+    <string name="saved_one">Saved %1$.1f s to Movies/%2$s</string>
+    <string name="saved_many">Saved %1$d videos (%2$.1f s) to Movies/%3$s</string>
+    <string name="video_saved">Video saved</string>
+    <string name="could_not_create_file">Could not create the file</string>
+
+    <!-- Settings -->
+    <string name="label_camera">Camera</string>
+    <string name="label_resolution">Resolution</string>
+    <string name="label_frame_rate">Frame rate</string>
+    <string name="label_quality">Quality (bitrate)</string>
+    <string name="label_replay_length">Replay length (s)</string>
+    <string name="label_display_delay">Display delay (s)</string>
+    <string name="more_cameras">More cameras</string>
+    <string name="add_camera_phone">Add a camera phone (show QR code)</string>
+    <string name="this_phone_is">This phone is</string>
+    <string name="mode_main">Main phone</string>
+    <string name="mode_camera">Camera phone</string>
+    <string name="mode_main_hint">Records with its own camera and shows the replays. Other phones can be added as more cameras.</string>
+    <string name="mode_camera_hint">Only sends its picture to a main phone. It looks for the main phone\'s QR code with its camera (main phone: ⚙ → Add a camera phone).</string>
+    <string-array name="quality_names">
+        <item>Standard</item>
+        <item>High</item>
+        <item>Maximum</item>
+    </string-array>
+    <string name="size_label" translatable="false">"%1$d×%2$d  (%3$s)"</string>
+    <string name="size_4k" translatable="false">4K</string>
+    <string name="size_lines" translatable="false">%dp</string>
+    <string name="bytes_gb" translatable="false">%.1f GB</string>
+    <string name="bytes_mb" translatable="false">%d MB</string>
+    <string name="camera_phone_settings_info">Camera, picture size, frame rate and replay length of a camera phone are set on its main phone.</string>
+    <string name="no_frame_rate">No supported frame rate for this resolution.</string>
+    <string name="memory_info">Memory ≈ %1$s of %2$s</string>
+    <string name="memory_too_much">⚠ too much</string>
+    <string name="max_seconds">max ≈ %.0f s</string>
+    <string name="cameras_share">%d cameras share the memory</string>
+    <string name="peer_row">%1$s · %2$s</string>
+    <string name="peer_row_offline">%1$s · %2$s · not connected</string>
+    <string name="camera_settings">Camera settings</string>
+    <string name="no_capabilities_yet">%s has not told what its cameras can do yet</string>
+    <string name="needs_too_much">⚠ needs too much memory on this phone</string>
+    <string name="sent_to">Sent to %s</string>
+    <string name="peer_not_connected">%s is not connected</string>
+    <string name="settings_not_applied">Settings not applied</string>
+    <string name="check_settings_title">Check your settings</string>
+    <string name="check_settings_message">%s\n\nIf you continue anyway, the replay may be shorter than set and the phone may run low on memory.</string>
+    <string name="change_settings">Change settings</string>
+    <string name="continue_anyway">Continue anyway</string>
+    <string name="discard_changes">Discard changes</string>
+    <string name="problem_replay_length">The replay length must be between %1$s and %2$s seconds.</string>
+    <string name="problem_delay">The display delay must be between 0 (live picture) and %s seconds.</string>
+    <string name="problem_delay_longer">The display delay (%1$s s) can\'t be longer than the replay length (%2$s s): the delayed picture comes from the replay memory.</string>
+    <string name="problem_memory">Not enough memory: %1$s s at these settings need ≈ %2$s, but this phone can safely use only ≈ %3$s (≈ %4$d s). Shorten the replay length or lower resolution, frame rate or quality.</string>
+    <string name="problem_memory_each">Not enough memory: %1$s s at these settings need ≈ %2$s, but this phone can safely use only ≈ %3$s for each camera (≈ %4$d s). Shorten the replay length or lower resolution, frame rate or quality.</string>
+    <string name="problem_memory_remote">Not enough memory: %1$s s at these settings need ≈ %2$s, but this phone can safely use only ≈ %3$s for each camera. Lower resolution, frame rate or quality, or shorten the replay length.</string>
+</resources>

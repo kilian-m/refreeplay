@@ -38,9 +38,7 @@ data class FpsOption(
     val range: Range<Int>,
     /** Not advertised by the camera; may silently fall back to a lower rate. */
     val unofficial: Boolean = false,
-) {
-    val label: String get() = if (unofficial) "$fps fps  (not officially supported – check measured fps)" else "$fps fps"
-}
+)
 
 data class CaptureConfig(
     val camera: CameraOption,
@@ -79,6 +77,7 @@ fun estimateBitrate(width: Int, height: Int, fps: Int, quality: Int): Int {
 
 /** Enumerates cameras, resolutions and frame rates supported by both camera and encoder. */
 class CameraCatalog(context: Context) {
+    private val res = context.resources
     private val manager = context.getSystemService(CameraManager::class.java)
     private val charCache = HashMap<String, CameraCharacteristics>()
 
@@ -108,13 +107,15 @@ class CameraCatalog(context: Context) {
             val back = ch.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_BACK
             val facing = facingName(ch)
             val multi = CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA in caps
-            val desc = if (multi) " · auto lens switching (pinch to zoom)" else lensDescription(ch)
-            out += CameraOption(id, null, "$facing camera $id$desc", back, fieldOfView(ch))
+            val desc = if (multi) res.getString(R.string.auto_lens) else lensDescription(ch)
+            out += CameraOption(id, null, res.getString(R.string.camera_label, facing, id, desc), back, fieldOfView(ch))
             if (multi) {
                 for (pid in ch.physicalCameraIds.sorted()) {
                     if (pid in ids) continue
                     val pch = runCatching { chars(pid) }.getOrNull() ?: continue
-                    out += CameraOption(id, pid, "    $facing lens $pid${lensDescription(pch)}", back, fieldOfView(pch))
+                    // Indented: a lens belongs to the camera above it in the list.
+                    val label = "    " + res.getString(R.string.lens_label, facing, pid, lensDescription(pch))
+                    out += CameraOption(id, pid, label, back, fieldOfView(pch))
                 }
             }
         }
@@ -122,10 +123,14 @@ class CameraCatalog(context: Context) {
     }
 
     private fun facingName(ch: CameraCharacteristics) = when (ch.get(CameraCharacteristics.LENS_FACING)) {
-        CameraMetadata.LENS_FACING_FRONT -> "Front"
-        CameraMetadata.LENS_FACING_BACK -> "Back"
-        else -> "External"
+        CameraMetadata.LENS_FACING_FRONT -> res.getString(R.string.facing_front)
+        CameraMetadata.LENS_FACING_BACK -> res.getString(R.string.facing_back)
+        else -> res.getString(R.string.facing_external)
     }
+
+    /** "60 fps", with a warning if the camera does not advertise that rate. */
+    fun label(f: FpsOption): String =
+        res.getString(if (f.unofficial) R.string.fps_label_unofficial else R.string.fps_label, f.fps)
 
     private fun fieldOfView(ch: CameraCharacteristics): Double {
         val focal = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: return 0.0
@@ -137,11 +142,11 @@ class CameraCatalog(context: Context) {
         val fov = fieldOfView(ch)
         if (fov <= 0) return ""
         val kind = when {
-            fov > 95 -> "ultra-wide"
-            fov < 45 -> "telephoto"
-            else -> "wide"
+            fov > 95 -> R.string.lens_ultra_wide
+            fov < 45 -> R.string.lens_telephoto
+            else -> R.string.lens_wide
         }
-        return " · $kind ~${fov.roundToInt()}°"
+        return res.getString(R.string.lens_description, res.getString(kind), fov.roundToInt())
     }
 
     private fun videoSizes(cam: CameraOption): List<Size> {
@@ -193,10 +198,10 @@ class CameraCatalog(context: Context) {
     /** Turns saved preferences into a configuration that this device supports. */
     fun resolve(prefs: Prefs): CaptureConfig {
         val cams = cameras()
-        if (cams.isEmpty()) throw IllegalStateException("No usable camera found on this device.")
+        if (cams.isEmpty()) throw IllegalStateException(res.getString(R.string.no_usable_camera))
         val cam = cams.firstOrNull { it.key == prefs.cameraKey } ?: defaultCamera(cams)
         val sizes = resolutions(cam)
-        if (sizes.isEmpty()) throw IllegalStateException("Camera ${cam.key} reports no video sizes.")
+        if (sizes.isEmpty()) throw IllegalStateException(res.getString(R.string.no_video_sizes, cam.key))
         val size = sizes.firstOrNull { it.width == prefs.width && it.height == prefs.height }
             ?: sizes.firstOrNull { it.width == 1920 && it.height == 1080 }
             ?: sizes.first()

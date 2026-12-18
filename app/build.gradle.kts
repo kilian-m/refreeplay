@@ -30,9 +30,17 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        // Android classes that tests only pass around (MediaFormat) do nothing instead of throwing.
+        unitTests.isReturnDefaultValues = true
+    }
+    buildFeatures {
+        viewBinding = true
+    }
     lint {
-        abortOnError = false
-        checkReleaseBuilds = false
+        // Errors stop the build, and so does text that is not in the string resources.
+        abortOnError = true
+        error += listOf("HardcodedText", "SetTextI18n")
     }
 }
 
@@ -45,4 +53,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
     // QR codes for pairing two phones (pure Java, no Google Play services).
     implementation("com.google.zxing:core:3.5.3")
+
+    testImplementation("junit:junit:4.13.2")
+    // Android's own org.json is only a stub in unit tests.
+    testImplementation("org.json:json:20240303")
 }

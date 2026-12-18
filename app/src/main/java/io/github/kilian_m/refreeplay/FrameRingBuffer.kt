@@ -98,18 +98,25 @@ class ClipIndex(val ptsUs: LongArray, val keys: BooleanArray)
  * one GOP (key frame to key frame) at a time, so the buffer always starts with a key frame.
  * Memory pages are only committed when they are first written.
  */
-class FrameRingBuffer : FrameSink {
-    private var shms: Array<SharedMemory> = emptyArray()
-    private var arenas: Array<ByteBuffer> = emptyArray()
+class FrameRingBuffer(
+    /** Size of one memory segment (one block can't exceed 2 GB). */
+    private val segmentBytes: Int = SEGMENT,
+    /** Provides segment number [index] of [size] bytes. Tests use plain memory instead of shared memory. */
+    private val allocate: (index: Int, size: Int) -> Segment = ::sharedMemorySegment,
+) : FrameSink {
+    /** One block of memory and how to give it back. */
+    class Segment(val bytes: ByteBuffer, val free: () -> Unit)
+
+    private var arenas: Array<Segment> = emptyArray()
     var capacityBytes = 0L
         private set
 
-    private fun maxFrameBytes(): Long = min(usableBytes / 8, SEGMENT.toLong())
+    private fun maxFrameBytes(): Long = min(usableBytes / 8, segmentBytes.toLong())
 
     /** A view of the segment holding [offset], positioned there. */
     private fun view(offset: Long, size: Int): ByteBuffer {
-        val d = arenas[(offset / SEGMENT).toInt()].duplicate()
-        val local = (offset % SEGMENT).toInt()
+        val d = arenas[(offset / segmentBytes).toInt()].bytes.duplicate()
+        val local = (offset % segmentBytes).toInt()
         d.limit(local + size)
         d.position(local)
         return d
@@ -161,22 +168,17 @@ class FrameRingBuffer : FrameSink {
         run {
             // Always fresh memory: pages written for an earlier, longer buffer would stay in use otherwise.
             freeArena()
-            val count = ((capacity + SEGMENT - 1) / SEGMENT).toInt()
-            val newShms = ArrayList<SharedMemory>()
-            val newArenas = ArrayList<ByteBuffer>()
+            val count = ((capacity + segmentBytes - 1) / segmentBytes).toInt()
+            val newArenas = ArrayList<Segment>()
             try {
                 for (i in 0 until count) {
-                    val size = min(SEGMENT.toLong(), capacity - i.toLong() * SEGMENT).toInt()
-                    val m = SharedMemory.create("refreeplay-buffer-$i", size)
-                    newShms.add(m)
-                    newArenas.add(m.mapReadWrite())
+                    val size = min(segmentBytes.toLong(), capacity - i.toLong() * segmentBytes).toInt()
+                    newArenas.add(allocate(i, size))
                 }
             } catch (e: Throwable) {
-                newArenas.forEach { SharedMemory.unmap(it) }
-                newShms.forEach { it.close() }
+                newArenas.forEach { it.free() }
                 throw e
             }
-            shms = newShms.toTypedArray()
             arenas = newArenas.toTypedArray()
             capacityBytes = capacity
         }
@@ -193,10 +195,8 @@ class FrameRingBuffer : FrameSink {
     }
 
     private fun freeArena() {
-        arenas.forEach { SharedMemory.unmap(it) }
+        arenas.forEach { it.free() }
         arenas = emptyArray()
-        shms.forEach { it.close() }
-        shms = emptyArray()
         capacityBytes = 0
     }
 
@@ -285,7 +285,7 @@ class FrameRingBuffer : FrameSink {
     private fun reserve(n: Int, newPts: Long): Long {
         var p = writePos
         var limit = usableBytes
-        var segEnd = min((p / SEGMENT + 1) * SEGMENT, limit)
+        var segEnd = min((p / segmentBytes + 1) * segmentBytes, limit)
         if (p + n > segEnd && segEnd >= limit && limit < capacityBytes) {
             // About to wrap around while the oldest frame is still needed: the video needs more
             // memory than estimated, or a clip that is being watched or saved must stay. Use more
@@ -294,7 +294,7 @@ class FrameRingBuffer : FrameSink {
             if (head != null && (head.ptsUs > newPts - durationUs || head.ptsUs >= minPin())) {
                 limit = min(capacityBytes, max(limit + limit / 4, p + n))
                 usableBytes = limit
-                segEnd = min((p / SEGMENT + 1) * SEGMENT, limit)
+                segEnd = min((p / segmentBytes + 1) * segmentBytes, limit)
             }
         }
         if (p + n > segEnd) {
@@ -411,9 +411,9 @@ class FrameRingBuffer : FrameSink {
      * the copy. The original snapshot is not released. Free the copy with [releaseWhenUnpinned].
      */
     fun copyOf(s: ReplaySnapshot): ReplaySnapshot? {
-        val copy = FrameRingBuffer()
+        val copy = FrameRingBuffer(segmentBytes, allocate)
         // Room for all frames, plus what may be left unused at the end of each segment.
-        val slack = (s.totalBytes / SEGMENT + 2) * s.maxFrameSize
+        val slack = (s.totalBytes / segmentBytes + 2) * s.maxFrameSize
         val size = maxOf(s.totalBytes + slack, s.maxFrameSize * 8L + slack)
         copy.configure(size, size, Long.MAX_VALUE / 4, true)
         copy.setFormat(s.format)
@@ -509,6 +509,21 @@ class FrameRingBuffer : FrameSink {
     companion object {
         /** Size of one shared-memory segment (one block can't exceed 2 GB). */
         const val SEGMENT = 256 shl 20
+
+        /** Native shared memory, outside the limited Java heap. */
+        private fun sharedMemorySegment(index: Int, size: Int): Segment {
+            val memory = SharedMemory.create("refreeplay-buffer-$index", size)
+            val map = try {
+                memory.mapReadWrite()
+            } catch (e: Throwable) {
+                memory.close()
+                throw e
+            }
+            return Segment(map) {
+                SharedMemory.unmap(map)
+                memory.close()
+            }
+        }
     }
 }
 
